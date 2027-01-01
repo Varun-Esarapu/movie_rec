@@ -15,12 +15,9 @@ export function HeroCarousel() {
 
   useEffect(() => {
     if (isPaused) return;
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    if (mq.matches) return;
-
     const timer = window.setInterval(() => {
       setActiveIndex((prev) => (prev + 1) % total);
-    }, 6500);
+    }, 3500);
     return () => window.clearInterval(timer);
   }, [isPaused, total]);
 
@@ -39,8 +36,11 @@ export function HeroCarousel() {
     >
       {/* Full-width horizontal sliding carousel track */}
       <div
-        className="flex w-full transition-transform duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform"
-        style={{ transform: `translateX(-${activeIndex * 100}%)` }}
+        className="hero-track flex w-full will-change-transform"
+        style={{
+          transform: `translate3d(-${activeIndex * 100}%, 0, 0)`,
+          transition: "transform 650ms cubic-bezier(0.22, 1, 0.36, 1)",
+        }}
       >
         {HERO_SPOTLIGHTS.map((slide, idx) => {
           const backdropSrc = tmdbImageUrl(slide.backdropPath, "original");
