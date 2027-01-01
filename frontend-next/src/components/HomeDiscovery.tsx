@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { HeroCarousel } from "@/components/HeroCarousel";
 import { MovieCard } from "@/components/MovieCard";
+import { ScrollReveal } from "@/components/ScrollReveal";
 import { useApp } from "@/components/AppProvider";
 import {
   ARCHITECTURE_CARDS,
@@ -417,7 +418,8 @@ export function HomeDiscovery() {
       )}
 
       {/* 3. Top 15 IMDb Movies Grid */}
-      <section id="top-15-section" className="scroll-mt-24 space-y-6">
+      <ScrollReveal>
+        <section id="top-15-section" className="scroll-mt-24 space-y-6">
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[var(--outline)] pb-4">
           <div>
             <p className="font-mono-tabular text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--secondary)]">
@@ -459,10 +461,12 @@ export function HomeDiscovery() {
             ))}
           </div>
         )}
-      </section>
+        </section>
+      </ScrollReveal>
 
       {/* 4. Mood Collections */}
-      <section id="mood-section" className="scroll-mt-24 space-y-6">
+      <ScrollReveal>
+        <section id="mood-section" className="scroll-mt-24 space-y-6">
         <div className="border-b border-[var(--outline)] pb-4">
           <p className="font-mono-tabular text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--primary)]">
             CURATED EDITORIAL COLLECTIONS
@@ -536,10 +540,12 @@ export function HomeDiscovery() {
             </div>
           </div>
         )}
-      </section>
+        </section>
+      </ScrollReveal>
 
       {/* 5. System Architecture (3 Expandable Cards) */}
-      <section id="tech-stack-section" className="scroll-mt-24 space-y-6">
+      <ScrollReveal>
+        <section id="tech-stack-section" className="scroll-mt-24 space-y-6">
         <div className="border-b border-[var(--outline)] pb-4">
           <p className="font-mono-tabular text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--primary)]">
             PRODUCTION PIPELINE
@@ -603,7 +609,8 @@ export function HomeDiscovery() {
             );
           })}
         </div>
-      </section>
+        </section>
+      </ScrollReveal>
     </div>
   );
 }
