@@ -1,140 +1,135 @@
-# 🍿 CineMatch AI — Distributed Movie Recommendation Engine
- 
-[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://cine-matchai.streamlit.app/)
-[![Python 3.11](https://img.shields.io/badge/python-3.11-blue.svg)](https://www.python.org/downloads/release/python-3110/)
-[![Apache Spark](https://img.shields.io/badge/Apache%20Spark-3.5-orange.svg)](https://spark.apache.org/)
-[![Django REST Framework](https://img.shields.io/badge/Django-5.0-green.svg)](https://www.django-rest-framework.org/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+# CineMatch AI — Cobalt Archive
 
-> 🚀 **Live Production App**: **[https://cine-matchai.streamlit.app/](https://cine-matchai.streamlit.app/)**  
-> ⚡ **Live Production Backend**: **[https://cinematchai-pvbq.onrender.com/](https://cinematchai-pvbq.onrender.com/)**  
-> An end-to-end distributed machine learning movie discovery platform trained on **32 Million MovieLens ratings**, served via **Django REST Framework**, enriched in real-time with **The Movie Database (TMDB)**, and presented in an authentic **Netflix-styled glassmorphism UI**.
+[![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs)](https://nextjs.org/)
+[![Django REST Framework](https://img.shields.io/badge/Django%20REST%20Framework-3.15-092E20?logo=django)](https://www.django-rest-framework.org/)
+[![Apache Spark](https://img.shields.io/badge/Apache%20Spark-3.5-E25A1C?logo=apachespark)](https://spark.apache.org/)
+[![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python)](https://www.python.org/)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
----
+> **Live Frontend (Vercel):** [https://cine-match-ev.vercel.app](https://cine-match-ev.vercel.app)  
+> **Live Backend API (Render):** [https://cinematchai-pvbq.onrender.com/api/v1/health/](https://cinematchai-pvbq.onrender.com/api/v1/health/)
 
-## 👨‍💻 Engineered By
-**Varun Esarapu** — *AI & Data Science Engineer*  
-🌐 **Portfolio**: [https://e-varun-portfolio.vercel.app/#intro](https://e-varun-portfolio.vercel.app/#intro)  
-🐙 **GitHub**: [https://github.com/Varun-Esarapu](https://github.com/Varun-Esarapu)  
-💼 **LinkedIn**: [https://www.linkedin.com/in/varun-esarapu/](https://www.linkedin.com/in/varun-esarapu/)  
-✉️ **Email**: `varunesarapu@gmail.com`
+An end-to-end movie discovery and recommendation platform featuring a **Next.js (TypeScript + Tailwind CSS)** frontend in the **Cobalt Archive** design system, backed by **Django REST Framework**, **PySpark 3.5 MLlib ALS** (designed for the MovieLens 32M dataset), **TMDB API**, and **OMDb API** (live IMDb ratings).
 
 ---
 
-## 🏛️ System Architecture
+## Engineered By
 
+**Varun Esarapu** — *AI & Data Science Engineer*
+
+* **Portfolio:** [https://e-varun-portfolio.vercel.app/#intro](https://e-varun-portfolio.vercel.app/#intro)
+* **GitHub:** [https://github.com/Varun-Esarapu](https://github.com/Varun-Esarapu)
+* **LinkedIn:** [https://www.linkedin.com/in/varunesarapu/](https://www.linkedin.com/in/varunesarapu/)
+* **Email:** `varunesarapu@gmail.com`
+
+---
+
+## System Architecture
+
+```text
+[ MovieLens 32M Dataset ]
+          │
+          ▼
+[ Apache Spark 3.5 MLlib ALS ]  (offline training: rank=16, partitions=40)
+          │
+          ▼
+[ PostgreSQL 15 / SQLite ]      (indexed on user_id, rank)
+          │
+          ▼
+[ Django REST Framework API ]   (deployed on Render via Gunicorn)
+     ├── TMDB REST API          (backdrops, posters, cast, filmographies, discovery)
+     └── OMDb API               (live IMDb ratings when OMDB_API_KEY is set)
+          │
+          ▼
+[ Next.js App Router Frontend ] (deployed on Vercel · Cobalt Archive UI)
 ```
-                          [ 32M MovieLens Dataset ]
-                                      │
-                                      ▼
-                        [ Apache Spark 3.5 MLlib ]
-                     (ALS Matrix Factorization: rank=16)
-                                      │
-                                      ▼
-                   [ Partitioned Parquet / PostgreSQL ]
-                                      │
-                                      ▼
-                      [ Django REST Framework API ]
-                     (Sub-15ms In-Memory Serving)
-                                      │
-                                      ├──◄── [ TMDB Graph API ]
-                                      │     (Live Metadata & Credits)
-                                      ▼
-                         [ Streamlit Netflix UI ]
-                     (3D Hover, Floating Pill Navbar)
-```
 
 ---
 
-## ⚡ Core Engineering Highlights
+## Key Features
 
-### 1. Distributed Big Data & PySpark MLlib ALS
-- **Dataset Scale**: Ingested and processed **32,000,204 user interactions** and 87,000+ films from MovieLens without Out-Of-Memory (OOM) failures.
-- **Tuned Spark Runtime**:
-  - `spark.driver.memory: 6g`
-  - `spark.executor.memory: 6g`
-  - `spark.sql.shuffle.partitions: 40`
-  - `spark.driver.maxResultSize: 2g`
-- **Matrix Factorization Mathematical Formulation**:
-  Alternating Least Squares (ALS) decomposes the sparse user-movie interaction matrix into low-rank latent user factors $U$ and item factors $V$:
-  $$R \approx U \times V^T$$
-  Cosine similarity between item latent embedding vectors is evaluated as:
-  $$\cos(\theta) = \frac{\mathbf{u} \cdot \mathbf{v}}{\Vert{}\mathbf{u}\Vert{} \Vert{}\mathbf{v}\Vert{}}$$
-- **Model Benchmarks & Metrics**:
-  - Achieved a **Root Mean Square Error (RMSE) of 0.82–0.86** on the held-out 20% test partition (`rank=16`, `regParam=0.1`, `maxIter=10`).
-- **Cold-Start Handling Strategy**:
-  - New users and unrated items fall back to a high-confidence hybrid engine combining Bayesian weighted popularity scores with genre-vector TF-IDF cosine matching.
-
-### 2. High-Performance Decoupled Serving Boundary (Django REST Framework)
-- **Vector Ingestion & In-Memory Inference**:
-  Spark exports the item factor matrix $V$ ($87\text{k} \times 16$) as compact Parquet and NumPy binary structures. On application startup, Django loads these precomputed vectors into an in-memory matrix to evaluate real-time cosine similarities in **under 5 milliseconds**, completely eliminating JVM/Spark session spin-up overhead during web requests.
-- **Microservice Endpoints**:
-  - `GET /api/v1/recommendations/<user_id>/`: Retrieves precomputed ALS recommendations.
-  - `GET /api/v1/movies/search/?q=<query>`: Multi-strategy hybrid search combining TMDB global graph search with local database title normalization.
-  - `GET /api/v1/movies/<movie_id>/similar/`: Fetches similarity clusters with full plot synopsis, director credits, top starring cast, and runtime in a single call via `append_to_response=credits`.
-
-### 3. Authentic Netflix Cinematic UI & Floating Capsule Navbar
-- **Centered Floating Pill Navbar**: Exact replica of Varun's portfolio navigation with blurred glassmorphism, gold active indicators, and top scroll progress tracking.
-- **Top 15 IMDb Rated & Iconic Showcase**: Hand-curated, verified masterpieces including *The Shawshank Redemption*, *The Godfather*, *The Dark Knight*, *Pulp Fiction*, *Fight Club*, *Forrest Gump*, and *Inception*.
-- **Interactive 3D Cards**: Hover zoom expansion (`scale(1.07)`), ambient red border glow, and one-click discovery.
-- **Smart Disambiguation**: Intelligently handles title variations (e.g. *The Heat* vs *Heat*, *(500) Days of Summer*, *Oppenheimer*).
+### Frontend (`frontend-next/`)
+* **Cobalt Archive Design System:** Light mode (default, `#F7F9FE`) and Dark mode (`#101417`) with Cobalt (`#1D4ED8` / `#B7C4FF`) and Tangerine (`#A73A00` / `#FFB599`) accents, zero-flicker `localStorage` persistence, and `Cabinet Grotesk` + `IBM Plex Mono` (`tabular-nums`) + `Larken` (serif fallback `Georgia`).
+* **Full-Width Sliding Hero Carousel:** 8 curated landmark films with directional horizontal slide transitions, 3.5s autoplay (pauses on hover/focus), slide indicators, and Prev/Next controls.
+* **Dual Search (`Movies` | `Actors & Directors`):**
+  * Movie search with poster thumbnails, release year, genres, and keyboard navigation.
+  * Live person search for actors, actresses, and directors (including global & Indian cinema) with portrait photos and role badges.
+* **Top 15 IMDb Archive, Live Genre Discovery & Pagination:** Filter by any genre with `Load more` pagination and a 5-option sort menu (**Highest Rated**, **Lowest Rated**, **Newest First**, **Oldest First**, **Most Popular**).
+* **9 Curated Mood Collections (3×3 Grid):** *Mind-Bending*, *Adrenaline & Heist*, *Epic Worldbuilding*, *Neo-Noir Tension*, *Heartfelt Wonder*, *Human Drama*, *Tearjerker & Poignant*, *Slice of Life*, and *Cult Classics* — all powered by live TMDB discovery with `Load more` pagination.
+* **Role-Specific Filmographies (`/directors/[id]`):** Automatically detects `Director's Filmography`, `Actor's Filmography`, or `Actress's Filmography` using TMDB's `known_for_department` (so actors who directed 3+ films like *Al Pacino* and *Tom Hanks* still show their complete acting filmography). Includes career span (`start–Present` for active talent), total movie count, `View more` / `View less` biography toggle, and 5-option sorting.
+* **Movie Intelligence & Recommendations (`/movies/[id]`):** Official backdrop/poster, tagline, live **IMDb** rating (via OMDb, falling back to TMDB), runtime, clickable genres, clickable cast members, director link, and dual engine modes (*Similar Movie Intelligence* and *User ID Collaborative Filtering*).
+* **Collapsible Engine Controls Drawer:** Toggle recommendation mode, adjust Top-K count (`4–12`, step `2`, default `8`), and inspect live backend health telemetry.
+* **Scroll-Spy Capsule Navbar & Global Search Shortcut:** Automatically highlights the active section as you scroll through `/` and provides a quick Search icon from any sub-page.
+* **Legal & Info Pages:** `/privacy` and `/terms`.
 
 ---
 
-## 🚀 Quickstart & Local Setup
+## Django REST API Reference (`/api/v1/`)
 
-### 1. Clone the Repository
-```bash
+| Endpoint | Method | Purpose |
+|---|---|---|
+| `/api/v1/health/` | `GET` | Live DB status, indexed movie count, and precomputed ALS row count |
+| `/api/v1/movies/search/?q=<query>` | `GET` | Hybrid TMDB + local DB movie search with title normalization |
+| `/api/v1/people/search/?q=<name>` | `GET` | Live TMDB search for actors, actresses, and directors |
+| `/api/v1/movies/discover/?genres=...&page=1&limit=20&sort=vote_average.desc` | `GET` | Paginated live TMDB discovery (uses `vote_count.gte=2500` when sorting by rating) |
+| `/api/v1/movies/<id>/similar/?limit=8&source=tmdb` | `GET` | Movie metadata, live OMDb IMDb rating, and similar recommendations. Passing `source=tmdb` avoids collisions with MovieLens `movie_id` |
+| `/api/v1/recommendations/<user_id>/?limit=8` | `GET` | Precomputed PySpark ALS recommendations for a MovieLens User ID (with popular cold-start fallback) |
+| `/api/v1/directors/filmography/?id=<tmdb_id>` or `?name=<name>` | `GET` | Role-aware filmography (director or actor/actress) with biography and credits |
+| `/api/v1/ratings/` | `POST` | Submit a user rating (`0.5–5.0`) to staging |
+
+### How Recommendations Work
+* **Similar Movie Intelligence:** Uses TMDB `/recommendations` and `/similar` clusters (with language-aware discovery for non-English cinema), falling back to local genre and title overlap when needed. Displayed scores reflect live community ratings (IMDb via OMDb when configured, otherwise TMDB), not probabilities.
+* **User ID Collaborative Filtering:** Serves precomputed offline **PySpark 3.5 MLlib ALS** recommendations indexed by `(user_id, rank)`. If a User ID has no precomputed rows in the database, the API clearly flags `fallback: true` and returns popular indexed titles.
+
+---
+
+## Local Development Setup
+
+### 1. Clone & Configure Environment
+```powershell
 git clone https://github.com/Varun-Esarapu/movie_rec.git
 cd movie_rec
 ```
 
-### 2. Set Up the Backend
-```bash
+Create a `.env` file in the repo root (for Django):
+```env
+TMDB_API_KEY=your_tmdb_api_key
+OMDB_API_KEY=your_omdb_api_key
+DJANGO_DEBUG=True
+DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1
+```
+
+Create `frontend-next/.env.local` (for Next.js):
+```env
+NEXT_PUBLIC_API_BASE_URL=http://127.0.0.1:8000/api/v1
+```
+
+### 2. Run the Django Backend (Terminal 1)
+```powershell
 cd backend
-python -m venv venv
-venv\Scripts\activate   # On Linux/macOS: source venv/bin/activate
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py runserver 127.0.0.1:8000
+python manage.py runserver 8000
 ```
+Verify at `http://127.0.0.1:8000/api/v1/health/`.
 
-### 3. Set Up the Frontend
-```bash
-# In a new terminal window:
-cd frontend
-python -m venv venv
-venv\Scripts\activate   # On Linux/macOS: source venv/bin/activate
-pip install -r requirements.txt
-streamlit run app.py --server.port 8501
+### 3. Run the Next.js Frontend (Terminal 2)
+```powershell
+cd frontend-next
+npm install
+npm run dev
 ```
-Open **[http://localhost:8501](http://localhost:8501)** in your browser.
+Open `http://localhost:3000`.
 
 ---
 
-## ☁️ Production Deployment
+## Production Deployment
 
-### Backend (Render / Railway)
-- **Root Directory**: `backend`
-- **Build Command**: `pip install -r requirements.txt && python manage.py migrate`
-- **Start Command**: `gunicorn recommender_core.wsgi:application --bind 0.0.0.0:$PORT`
-- **Environment Variables**:
-  - `PYTHON_VERSION`: `3.11.9`
-  - `TMDB_API_KEY`: `your_tmdb_api_key`
-  - `DEBUG`: `False`
-  - `ALLOWED_HOSTS`: `*`
+* **Backend (Render):** Root directory `backend`, start command `gunicorn recommender_core.wsgi:application --bind 0.0.0.0:$PORT`, with `TMDB_API_KEY`, `OMDB_API_KEY`, `DJANGO_DEBUG=False`, and `DJANGO_ALLOWED_HOSTS=*`.
+* **Frontend (Vercel):** Root directory `frontend-next`, Framework Preset `Next.js`, and **Config** environment variable `NEXT_PUBLIC_API_BASE_URL=https://cinematchai-pvbq.onrender.com/api/v1`.
 
-### Frontend (Streamlit Community Cloud)
-- **Repository**: `Varun-Esarapu/movie_rec`
-- **Branch**: `main`
-- **Main file path**: `frontend/app.py`
-- **Secrets / Config**:
-  ```toml
-  API_BASE_URL = "https://cinematchai-pvbq.onrender.com/api/v1"
-  TMDB_API_KEY = "your_tmdb_api_key"
-  ```
+*(Legacy Streamlit frontend remains preserved in `frontend/app.py` for reference.)*
 
 ---
 
-## 📜 License
-Distributed under the MIT License. See `LICENSE` for more information.
+## License
+
+Distributed under the MIT License. See `LICENSE` for details.
