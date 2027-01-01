@@ -7,6 +7,7 @@
 
 :root,
 html[data-theme="light"] {
+  color-scheme: light;
   --bg: #f7f9fe;
   --surface: #ffffff;
   --surface-low: #f1f4f9;
@@ -29,6 +30,7 @@ html[data-theme="light"] {
 }
 
 html[data-theme="dark"] {
+  color-scheme: dark;
   --bg: #101417;
   --surface: #181c20;
   --surface-low: #1c2024;
@@ -171,6 +173,12 @@ body {
 :focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
+}
+
+/* Native select dropdowns match active theme */
+select option {
+  background-color: var(--surface);
+  color: var(--text);
 }
 
 /* Hero Carousel Directional Transitions */

@@ -62,18 +62,54 @@ export async function getBackendHealth(): Promise<BackendHealth> {
   }
 }
 
+export interface PersonSearchResult {
+  id: number;
+  name: string;
+  department: string;
+  role: string;
+  profile_url: string | null;
+  popularity: number;
+  known_for: string[];
+}
+
 export async function searchMovies(query: string): Promise<MovieRecord[]> {
   const q = query.trim();
   if (q.length < 2) return [];
   return fetchJson<MovieRecord[]>(`/movies/search/?q=${encodeURIComponent(q)}`);
 }
 
+export async function searchPeople(query: string): Promise<PersonSearchResult[]> {
+  const q = query.trim();
+  if (q.length < 2) return [];
+  return fetchJson<PersonSearchResult[]>(`/people/search/?q=${encodeURIComponent(q)}`);
+}
+
+export async function discoverMovies(params: {
+  genres: string[];
+  limit?: number;
+  page?: number;
+  sort?: "vote_average.desc" | "popularity.desc";
+}): Promise<MovieRecord[]> {
+  const sp = new URLSearchParams();
+  if (params.genres.length > 0) sp.set("genres", params.genres.join(","));
+  sp.set("limit", String(params.limit ?? 20));
+  sp.set("page", String(params.page ?? 1));
+  sp.set("sort", params.sort ?? "vote_average.desc");
+  const data = await fetchJson<{ genres: string[]; results: MovieRecord[] }>(
+    `/movies/discover/?${sp.toString()}`
+  );
+  return data.results || [];
+}
+
 export async function getMovieIntelligence(
   movieId: number | string,
-  limit = 8
+  limit = 8,
+  source?: "tmdb" | "movielens"
 ): Promise<MovieSimilarResponse> {
+  const sp = new URLSearchParams({ limit: String(limit) });
+  if (source === "tmdb") sp.set("source", "tmdb");
   return fetchJson<MovieSimilarResponse>(
-    `/movies/${encodeURIComponent(String(movieId))}/similar/?limit=${limit}`
+    `/movies/${encodeURIComponent(String(movieId))}/similar/?${sp.toString()}`
   );
 }
 

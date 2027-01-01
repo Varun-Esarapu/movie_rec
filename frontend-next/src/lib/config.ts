@@ -47,6 +47,6 @@ export const DEVELOPER_LINKS = {
   name: "Varun Esarapu",
   portfolio: "https://e-varun-portfolio.vercel.app/#intro",
   github: "https://github.com/Varun-Esarapu/movie_rec",
-  linkedin: "https://www.linkedin.com/in/varun-esarapu/",
+  linkedin: "https://www.linkedin.com/in/varunesarapu/",
   email: "mailto:varunesarapu@gmail.com",
 };

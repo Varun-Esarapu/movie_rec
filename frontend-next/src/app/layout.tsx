@@ -14,7 +14,7 @@ const ibmPlexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Cinematch AI — Cobalt Archive",
+  title: "Cinematch AI | Cobalt Archive",
   description:
     "Editorial movie discovery and ML-powered recommendation platform powered by Django REST Framework, PySpark ALS, and TMDB.",
 };

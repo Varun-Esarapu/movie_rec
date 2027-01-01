@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect } from "react";
-import { RefreshCw, Server, Sparkles, Users, X } from "lucide-react";
+import { Layers, RefreshCw, Server, Users, X } from "lucide-react";
 import { useApp } from "@/components/AppProvider";
 import { API_BASE_URL } from "@/lib/config";
 
@@ -80,7 +80,7 @@ export function EngineDrawer() {
                 : "border-[var(--outline)] bg-[var(--surface)] hover:border-[var(--outline-strong)]"
             }`}
           >
-            <Sparkles
+            <Layers
               className={`mt-0.5 h-4 w-4 shrink-0 ${
                 engineMode === "similar" ? "text-[var(--primary)]" : "text-[var(--text-muted)]"
               }`}

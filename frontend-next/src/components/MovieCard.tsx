@@ -15,6 +15,7 @@ interface MovieCardProps {
   ratingLabel?: string;
   rank?: number;
   genres?: string | null;
+  source?: "tmdb" | "movielens";
 }
 
 export function MovieCard({
@@ -23,19 +24,21 @@ export function MovieCard({
   posterUrl,
   year,
   rating,
-  ratingLabel = "IMDb",
+  ratingLabel = "TMDB",
   rank,
   genres,
+  source,
 }: MovieCardProps) {
   const [imgError, setImgError] = useState(false);
   const src = !imgError ? tmdbImageUrl(posterUrl, "w500") : null;
   const displayTitle = cleanTitle(title);
   const displayYear = year ? String(year) : extractYear(title);
   const genreList = parseGenres(genres).slice(0, 2);
+  const href = source === "tmdb" ? `/movies/${movieId}?source=tmdb` : `/movies/${movieId}`;
 
   return (
     <Link
-      href={`/movies/${movieId}`}
+      href={href}
       className="surface-card group flex flex-col overflow-hidden rounded-xl focus-visible:ring-2 focus-visible:ring-[var(--primary)]"
     >
       {/* Unobstructed 2:3 Poster */}

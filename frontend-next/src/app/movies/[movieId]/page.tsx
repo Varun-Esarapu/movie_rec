@@ -3,9 +3,13 @@ import { MovieIntelligenceClient } from "@/components/MovieIntelligenceClient";
 
 export default async function MoviePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ movieId: string }>;
+  searchParams: Promise<{ source?: string }>;
 }) {
   const { movieId } = await params;
-  return <MovieIntelligenceClient movieId={movieId} />;
+  const { source } = await searchParams;
+  const idSource = source === "tmdb" ? "tmdb" : undefined;
+  return <MovieIntelligenceClient movieId={movieId} source={idSource} />;
 }

@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { AlertCircle, ArrowLeft, ArrowUpDown, User } from "lucide-react";
+import { AlertCircle, ArrowLeft, Filter, User } from "lucide-react";
 import { MovieCard } from "@/components/MovieCard";
 import { getDirectorFilmography } from "@/lib/api";
 import { tmdbImageUrl } from "@/lib/config";
@@ -13,7 +13,10 @@ export function DirectorFilmographyClient({ directorId }: { directorId: string }
   const [data, setData] = useState<DirectorFilmographyResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [sortOrder, setSortOrder] = useState<"asc" | "desc">("asc");
+  const [bioExpanded, setBioExpanded] = useState(false);
+  const [sortOrder, setSortOrder] = useState<
+    "rating-desc" | "rating-asc" | "year-desc" | "year-asc" | "popular"
+  >("rating-desc");
 
   useEffect(() => {
     let active = true;
@@ -47,8 +50,18 @@ export function DirectorFilmographyClient({ directorId }: { directorId: string }
   const sortedFilms = useMemo(() => {
     const films = data?.films || data?.movies || [];
     return [...films].sort((a, b) => {
-      const diff = (a.year || 0) - (b.year || 0);
-      return sortOrder === "asc" ? diff : -diff;
+      switch (sortOrder) {
+        case "rating-asc":
+          return Number(a.vote_average || a.score || 0) - Number(b.vote_average || b.score || 0);
+        case "year-desc":
+          return (b.year || 0) - (a.year || 0);
+        case "year-asc":
+          return (a.year || 0) - (b.year || 0);
+        case "popular":
+          return Number(b.vote_count || 0) - Number(a.vote_count || 0);
+        default:
+          return Number(b.vote_average || b.score || 0) - Number(a.vote_average || a.score || 0);
+      }
     });
   }, [data, sortOrder]);
 
@@ -57,13 +70,16 @@ export function DirectorFilmographyClient({ directorId }: { directorId: string }
     const years = sortedFilms.map((f) => f.year).filter(Boolean);
     const minYear = Math.min(...years);
     const maxYear = Math.max(...years);
-    const avgRating =
-      sortedFilms.reduce((sum, f) => sum + Number(f.vote_average || f.score || 0), 0) /
-      sortedFilms.length;
+    const currentYear = new Date().getFullYear();
+    const span =
+      maxYear >= currentYear - 2
+        ? `${minYear}–Present`
+        : minYear === maxYear
+          ? `${minYear}`
+          : `${minYear}–${maxYear}`;
     return {
-      span: minYear === maxYear ? `${minYear}` : `${minYear}–${maxYear}`,
+      span,
       count: sortedFilms.length,
-      avgRating: avgRating.toFixed(1),
     };
   }, [sortedFilms]);
 
@@ -135,7 +151,7 @@ export function DirectorFilmographyClient({ directorId }: { directorId: string }
 
         <div className="flex flex-1 flex-col gap-4">
           <span className="inline-flex w-fit items-center rounded-full border border-[var(--secondary)]/35 bg-[var(--surface-low)] px-3 py-1 font-mono-tabular text-[11px] font-medium uppercase tracking-[0.08em] text-[var(--secondary)]">
-            DIRECTOR FILMOGRAPHY
+            {(data.role_label || "Filmography").toUpperCase()}
           </span>
 
           <h1 className="editorial-heading text-[34px] text-[var(--text)] sm:text-[46px]">
@@ -152,25 +168,32 @@ export function DirectorFilmographyClient({ directorId }: { directorId: string }
               </div>
               <div>
                 <div className="text-[10px] uppercase tracking-[0.06em] text-[var(--text-muted)]">
-                  TMDB Feature Credits
+                  Total Movies
                 </div>
                 <div className="mt-0.5 text-sm font-medium text-[var(--text)]">{stats.count}</div>
-              </div>
-              <div>
-                <div className="text-[10px] uppercase tracking-[0.06em] text-[var(--text-muted)]">
-                  Avg TMDB Rating
-                </div>
-                <div className="mt-0.5 text-sm font-medium text-[var(--secondary)]">
-                  {stats.avgRating}
-                </div>
               </div>
             </div>
           )}
 
           {data.biography && (
-            <p className="max-w-3xl text-sm leading-relaxed text-[var(--text-muted)] line-clamp-6">
-              {data.biography}
-            </p>
+            <div className="max-w-3xl space-y-2">
+              <p
+                className={`text-sm leading-relaxed text-[var(--text-muted)] ${
+                  bioExpanded ? "" : "line-clamp-4"
+                }`}
+              >
+                {data.biography}
+              </p>
+              {data.biography.length > 320 && (
+                <button
+                  type="button"
+                  onClick={() => setBioExpanded((prev) => !prev)}
+                  className="text-xs font-semibold text-[var(--primary)] hover:underline"
+                >
+                  {bioExpanded ? "View less" : "View more"}
+                </button>
+              )}
+            </div>
           )}
         </div>
       </section>
@@ -182,14 +205,33 @@ export function DirectorFilmographyClient({ directorId }: { directorId: string }
             Filmography ({sortedFilms.length})
           </h2>
 
-          <button
-            type="button"
-            onClick={() => setSortOrder((s) => (s === "asc" ? "desc" : "asc"))}
-            className="inline-flex items-center gap-2 rounded-full border border-[var(--outline)] bg-[var(--surface)] px-4 py-2 text-xs font-semibold text-[var(--text)] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)]"
-          >
-            <ArrowUpDown className="h-3.5 w-3.5" aria-hidden="true" />
-            {sortOrder === "asc" ? "Oldest first" : "Newest first"}
-          </button>
+          <div className="inline-flex items-center gap-2 rounded-full border border-[var(--outline)] bg-[var(--surface)] px-3.5 py-1.5">
+            <Filter className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
+            <label htmlFor="director-sort" className="sr-only">
+              Sort filmography
+            </label>
+            <select
+              id="director-sort"
+              value={sortOrder}
+              onChange={(e) =>
+                setSortOrder(
+                  e.target.value as
+                    | "rating-desc"
+                    | "rating-asc"
+                    | "year-desc"
+                    | "year-asc"
+                    | "popular"
+                )
+              }
+              className="bg-transparent text-xs font-semibold text-[var(--text)] focus:outline-none"
+            >
+              <option value="rating-desc">Highest Rated</option>
+              <option value="rating-asc">Lowest Rated</option>
+              <option value="year-desc">Newest First</option>
+              <option value="year-asc">Oldest First</option>
+              <option value="popular">Most Popular</option>
+            </select>
+          </div>
         </div>
 
         {sortedFilms.length === 0 ? (
@@ -198,16 +240,18 @@ export function DirectorFilmographyClient({ directorId }: { directorId: string }
           </p>
         ) : (
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-            {sortedFilms.map((film) => (
+            {sortedFilms.map((film, idx) => (
               <MovieCard
                 key={film.movie_id}
-                movieId={film.movie_id}
+                movieId={film.tmdb_id || film.movie_id}
                 title={film.clean_title || film.title}
                 posterUrl={film.poster_url}
                 year={film.year}
+                rank={sortOrder === "rating-desc" ? idx + 1 : undefined}
                 rating={film.vote_average ?? film.score}
                 ratingLabel="TMDB rating"
                 genres={film.genres}
+                source="tmdb"
               />
             ))}
           </div>

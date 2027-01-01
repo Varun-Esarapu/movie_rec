@@ -1,4 +1,5 @@
 import React from "react";
+import Link from "next/link";
 import { Globe, Mail } from "lucide-react";
 
 function GitHubIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
@@ -32,6 +33,14 @@ export function SiteFooter() {
           <p className="mt-1 text-sm text-[var(--text-muted)]">
             Cinematch AI · Cobalt Archive · Django REST Framework, PySpark ALS &amp; TMDB API
           </p>
+          <div className="mt-2 flex items-center gap-4 text-xs text-[var(--text-muted)]">
+            <Link href="/privacy" className="hover:text-[var(--primary)] hover:underline">
+              Privacy Policy
+            </Link>
+            <Link href="/terms" className="hover:text-[var(--primary)] hover:underline">
+              Terms of Service
+            </Link>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">

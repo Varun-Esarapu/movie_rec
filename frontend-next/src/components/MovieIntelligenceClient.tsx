@@ -9,7 +9,7 @@ import {
   Clapperboard,
   Film,
   Info,
-  Sparkles,
+  Layers,
   Star,
   Users,
 } from "lucide-react";
@@ -19,7 +19,13 @@ import { getMovieIntelligence, getUserRecommendations } from "@/lib/api";
 import { cleanTitle, extractYear, parseGenres, tmdbImageUrl } from "@/lib/config";
 import type { MovieSimilarResponse, RecommendationItem } from "@/types/cinema";
 
-export function MovieIntelligenceClient({ movieId }: { movieId: string }) {
+export function MovieIntelligenceClient({
+  movieId,
+  source,
+}: {
+  movieId: string;
+  source?: "tmdb" | "movielens";
+}) {
   const { engineMode, setEngineMode, recCount, setDrawerOpen } = useApp();
 
   const [data, setData] = useState<MovieSimilarResponse | null>(null);
@@ -38,7 +44,7 @@ export function MovieIntelligenceClient({ movieId }: { movieId: string }) {
     let active = true;
     setLoading(true);
     setError(null);
-    getMovieIntelligence(movieId, recCount)
+    getMovieIntelligence(movieId, recCount, source)
       .then((res) => {
         if (active) setData(res);
       })
@@ -57,7 +63,7 @@ export function MovieIntelligenceClient({ movieId }: { movieId: string }) {
     return () => {
       active = false;
     };
-  }, [movieId, recCount]);
+  }, [movieId, recCount, source]);
 
   const handleAlsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -203,12 +209,17 @@ export function MovieIntelligenceClient({ movieId }: { movieId: string }) {
             )}
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-mono-tabular text-xs text-[#c4c5d7]">
-              {details.vote_average != null && (
+              {details.imdb_rating != null ? (
+                <span className="inline-flex items-center gap-1 font-medium text-[#ffb599]">
+                  <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                  {Number(details.imdb_rating).toFixed(1)} IMDb
+                </span>
+              ) : details.vote_average != null ? (
                 <span className="inline-flex items-center gap-1 font-medium text-[#ffb599]">
                   <Star className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
                   {Number(details.vote_average).toFixed(1)} TMDB
                 </span>
-              )}
+              ) : null}
               {year && <span>{year}</span>}
               {details.runtime && <span>{details.runtime}</span>}
               {details.vote_count != null && (
@@ -218,14 +229,18 @@ export function MovieIntelligenceClient({ movieId }: { movieId: string }) {
 
             {genres.length > 0 && (
               <div className="flex flex-wrap gap-2">
-                {genres.map((g) => (
-                  <span
-                    key={g}
-                    className="rounded-full border border-[#c4c5d7]/30 bg-[#181c20]/60 px-3 py-1 text-xs font-medium text-[#e0e2e7]"
-                  >
-                    {g}
-                  </span>
-                ))}
+                {genres.map((g) => {
+                  const mapped = g === "Science Fiction" ? "Sci-Fi" : g;
+                  return (
+                    <Link
+                      key={g}
+                      href={`/?genre=${encodeURIComponent(mapped)}#top-15-section`}
+                      className="rounded-full border border-[#c4c5d7]/30 bg-[#181c20]/60 px-3 py-1 text-xs font-medium text-[#e0e2e7] transition-colors hover:border-[#b7c4ff] hover:text-[#b7c4ff]"
+                    >
+                      {g}
+                    </Link>
+                  );
+                })}
               </div>
             )}
 
@@ -236,9 +251,24 @@ export function MovieIntelligenceClient({ movieId }: { movieId: string }) {
             )}
 
             {details.cast && (
-              <p className="text-xs text-[#c4c5d7]">
-                <span className="font-semibold text-[#f7f9fe]">Cast:</span> {details.cast}
-              </p>
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#c4c5d7]">
+                <span className="font-semibold text-[#f7f9fe]">Cast:</span>
+                {details.cast
+                  .split(",")
+                  .map((n) => n.trim())
+                  .filter(Boolean)
+                  .map((actor, idx, arr) => (
+                    <React.Fragment key={actor}>
+                      <Link
+                        href={`/directors/${encodeURIComponent(actor)}`}
+                        className="underline decoration-[#c4c5d7]/35 underline-offset-2 transition-colors hover:text-[#b7c4ff] hover:decoration-[#b7c4ff]"
+                      >
+                        {actor}
+                      </Link>
+                      {idx < arr.length - 1 && <span>,</span>}
+                    </React.Fragment>
+                  ))}
+              </div>
             )}
 
             {details.director && directorHref && (
@@ -248,7 +278,7 @@ export function MovieIntelligenceClient({ movieId }: { movieId: string }) {
                   className="inline-flex items-center gap-2 rounded-full border border-[#c4c5d7]/40 bg-[#181c20]/70 px-4 py-2 text-xs font-semibold text-[#f7f9fe] transition-colors hover:border-[#b7c4ff] hover:text-[#b7c4ff]"
                 >
                   <Clapperboard className="h-3.5 w-3.5" aria-hidden="true" />
-                  Dir. {details.director} — View Filmography
+                  Dir. {details.director} · View Filmography
                 </Link>
               </div>
             )}
@@ -268,7 +298,7 @@ export function MovieIntelligenceClient({ movieId }: { movieId: string }) {
                 : "border border-[var(--outline)] bg-[var(--surface)] text-[var(--text-muted)] hover:border-[var(--primary)]"
             }`}
           >
-            <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
             Similar Movie Intelligence
           </button>
           <button
@@ -313,16 +343,21 @@ export function MovieIntelligenceClient({ movieId }: { movieId: string }) {
           ) : (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
               {data.results.map((item) => (
-                <MovieCard
-                  key={`${item.rank}-${item.movie.movie_id}`}
-                  movieId={item.movie.movie_id}
-                  title={item.movie.title}
-                  posterUrl={item.movie.poster_url}
-                  genres={item.movie.genres}
-                  rank={item.rank}
-                  rating={item.score}
-                  ratingLabel="Cluster match rating"
-                />
+                  <MovieCard
+                    key={`${item.rank}-${item.movie.movie_id}`}
+                    movieId={item.movie.movie_id}
+                    title={item.movie.title}
+                    posterUrl={item.movie.poster_url}
+                    genres={item.movie.genres}
+                    rank={item.rank}
+                    rating={item.score}
+                    ratingLabel="TMDB rating"
+                    source={
+                      item.movie.tmdb_id && item.movie.movie_id === item.movie.tmdb_id
+                        ? "tmdb"
+                        : "movielens"
+                    }
+                  />
               ))}
             </div>
           )}
@@ -333,17 +368,13 @@ export function MovieIntelligenceClient({ movieId }: { movieId: string }) {
               <Info className="mt-0.5 h-5 w-5 shrink-0 text-[var(--primary)]" aria-hidden="true" />
               <div>
                 <h3 className="editorial-heading text-lg text-[var(--text)]">
-                  Why These Films Are Recommended
+                  How These Recommendations Are Selected
                 </h3>
                 <p className="mt-1.5 text-sm leading-relaxed text-[var(--text-muted)]">
-                  The Django endpoint{" "}
-                  <code className="font-mono-tabular text-xs text-[var(--primary)]">
-                    /api/v1/movies/{movie.movie_id}/similar/
-                  </code>{" "}
-                  combines TMDB collaborative/similar clusters (with language-aware matching for
-                  non-English cinema) and falls back to local catalogue genre and title overlap when
-                  needed. Displayed scores reflect TMDB rating / fallback rank — not predicted user
-                  ratings or probabilities.
+                  Selected using shared audience clusters, genre overlap, and language-aware
+                  matching. Scores shown are live TMDB community ratings (which can differ slightly
+                  from IMDb ratings). Technical pipeline details are documented in the project
+                  README.
                 </p>
               </div>
             </div>

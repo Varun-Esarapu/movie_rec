@@ -79,14 +79,22 @@ MOVIELENS_TO_TMDB = {
 class MovieSimilarView(APIView):
     def get(self, request, movie_id):
         limit = int(request.query_params.get('limit', 8))
+        source = request.query_params.get('source', '').strip().lower()
         mapped_tmdb_id = MOVIELENS_TO_TMDB.get(int(movie_id))
-        target = (
-            Movie.objects.filter(movie_id=movie_id).first()
-            or Movie.objects.filter(tmdb_id=movie_id).first()
-            or (Movie.objects.filter(tmdb_id=mapped_tmdb_id).first() if mapped_tmdb_id else None)
-        )
-        if not target:
+
+        if source == 'tmdb':
+            # Explicit TMDB ID space — never collide with MovieLens movie_id
+            target = Movie.objects.filter(tmdb_id=movie_id).first()
+            lookup_tmdb_id = movie_id
+        else:
+            target = (
+                Movie.objects.filter(movie_id=movie_id).first()
+                or Movie.objects.filter(tmdb_id=movie_id).first()
+                or (Movie.objects.filter(tmdb_id=mapped_tmdb_id).first() if mapped_tmdb_id else None)
+            )
             lookup_tmdb_id = mapped_tmdb_id or movie_id
+
+        if not target:
             # Dynamically fetch from TMDB so any movie ID works even on a fresh cloud database
             tmdb_info = fetch_tmdb_data(f"movie/{lookup_tmdb_id}")
             if tmdb_info and tmdb_info.get("id"):
@@ -166,6 +174,45 @@ class DirectorFilmographyView(APIView):
         return Response(data, status=status.HTTP_200_OK)
 
 
+class PersonSearchView(APIView):
+    def get(self, request):
+        query = request.query_params.get('q', '').strip()
+        if not query or len(query) < 2:
+            return Response([])
+        q_enc = urllib.parse.quote_plus(query)
+        tmdb_data = fetch_tmdb_data(f"search/person?query={q_enc}") or {}
+        results = []
+        for p in (tmdb_data.get("results") or [])[:10]:
+            pid = p.get("id")
+            name = p.get("name") or ""
+            if not pid or not name:
+                continue
+            dept = p.get("known_for_department") or ""
+            gender = p.get("gender")
+            if dept == "Directing":
+                role = "Director"
+            elif dept == "Acting":
+                role = "Actress" if gender == 1 else "Actor"
+            else:
+                role = dept or "Film Personality"
+            p_path = p.get("profile_path")
+            known_for = [
+                (k.get("title") or k.get("name") or "").strip()
+                for k in (p.get("known_for") or [])[:3]
+                if (k.get("title") or k.get("name"))
+            ]
+            results.append({
+                "id": pid,
+                "name": name,
+                "department": dept,
+                "role": role,
+                "profile_url": f"https://image.tmdb.org/t/p/w342{p_path}" if p_path else None,
+                "popularity": float(p.get("popularity") or 0.0),
+                "known_for": known_for,
+            })
+        return Response(results, status=status.HTTP_200_OK)
+
+
 class HealthCheckView(APIView):
     def get(self, request):
         try:
@@ -184,3 +231,82 @@ class HealthCheckView(APIView):
                 "database": "error",
                 "detail": str(exc)
             }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+
+
+GENRE_NAME_TO_TMDB_ID = {
+    "action": 28, "adventure": 12, "animation": 16, "comedy": 35,
+    "crime": 80, "documentary": 99, "drama": 18, "family": 10751,
+    "fantasy": 14, "history": 36, "horror": 27, "music": 10402,
+    "mystery": 9648, "romance": 10749, "sci-fi": 878, "science fiction": 878,
+    "thriller": 53, "war": 10752, "western": 37, "biography": 36,
+}
+
+TMDB_ID_TO_GENRE_NAME = {
+    28: "Action", 12: "Adventure", 16: "Animation", 35: "Comedy",
+    80: "Crime", 99: "Documentary", 18: "Drama", 10751: "Family",
+    14: "Fantasy", 36: "History", 27: "Horror", 10402: "Music",
+    9648: "Mystery", 10749: "Romance", 878: "Sci-Fi", 53: "Thriller",
+    10752: "War", 37: "Western",
+}
+
+
+class MovieDiscoverView(APIView):
+    def get(self, request):
+        genres_param = request.query_params.get('genres', '').strip()
+        sort_by = request.query_params.get('sort', 'vote_average.desc').strip()
+        page = max(int(request.query_params.get('page', 1)), 1)
+        limit = min(max(int(request.query_params.get('limit', 20)), 4), 40)
+
+        genre_names = [g.strip() for g in genres_param.split(',') if g.strip()]
+        genre_ids = [
+            str(GENRE_NAME_TO_TMDB_ID[g.lower()])
+            for g in genre_names
+            if g.lower() in GENRE_NAME_TO_TMDB_ID
+        ]
+
+        # Use a higher vote threshold for rating-sorted discovery so iconic, widely acclaimed
+        # films (e.g. LOTR, Interstellar, Dune, The Matrix) outrank niche low-vote outliers.
+        min_votes = 2500 if sort_by == 'vote_average.desc' else 500
+        endpoint = f"discover/movie?sort_by={sort_by}&vote_count.gte={min_votes}&page={page}"
+        if genre_ids:
+            endpoint += f"&with_genres={','.join(genre_ids)}"
+
+        tmdb_data = fetch_tmdb_data(endpoint)
+        results = []
+        if tmdb_data and tmdb_data.get("results"):
+            for item in tmdb_data["results"][:limit]:
+                tid = item.get("id")
+                title = item.get("title") or item.get("original_title") or ""
+                release_date = item.get("release_date") or ""
+                year = release_date[:4] if len(release_date) >= 4 else ""
+                p_path = item.get("poster_path")
+                if not tid or not title:
+                    continue
+                g_names = [
+                    TMDB_ID_TO_GENRE_NAME[gid]
+                    for gid in item.get("genre_ids", [])
+                    if gid in TMDB_ID_TO_GENRE_NAME
+                ]
+                results.append({
+                    "movie_id": tid,
+                    "tmdb_id": tid,
+                    "title": f"{title} ({year})" if year else title,
+                    "genres": "|".join(g_names) or "Drama",
+                    "poster_url": f"https://image.tmdb.org/t/p/w500{p_path}" if p_path else None,
+                    "vote_average": round(float(item.get("vote_average") or 0.0), 1),
+                    "vote_count": int(item.get("vote_count") or 0),
+                    "popularity": float(item.get("popularity") or 0.0),
+                })
+
+        # Fallback to local DB if TMDB returned nothing
+        if not results:
+            qs = Movie.objects.filter(poster_url__isnull=False)
+            if genre_names:
+                q = Q()
+                for g in genre_names:
+                    q |= Q(genres__icontains=g)
+                qs = qs.filter(q)
+            for m in qs[:limit]:
+                results.append(MovieSerializer(m).data)
+
+        return Response({"genres": genre_names, "results": results}, status=status.HTTP_200_OK)

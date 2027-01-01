@@ -149,7 +149,7 @@ export function HeroCarousel() {
           type="button"
           onClick={goPrev}
           aria-label="Previous spotlight film"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#c4c5d7]/35 bg-[#101417]/75 text-[#f7f9fe] backdrop-blur-sm transition-all duration-150 hover:scale-105 hover:border-[#b7c4ff] hover:text-[#b7c4ff] active:scale-95"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#c4c5d7]/35 bg-[#101417]/75 text-[#f7f9fe] backdrop-blur-sm transition-colors duration-150 hover:border-[#b7c4ff] hover:text-[#b7c4ff] active:bg-[#181c20]"
         >
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         </button>
@@ -157,7 +157,7 @@ export function HeroCarousel() {
           type="button"
           onClick={goNext}
           aria-label="Next spotlight film"
-          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#c4c5d7]/35 bg-[#101417]/75 text-[#f7f9fe] backdrop-blur-sm transition-all duration-150 hover:scale-105 hover:border-[#b7c4ff] hover:text-[#b7c4ff] active:scale-95"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#c4c5d7]/35 bg-[#101417]/75 text-[#f7f9fe] backdrop-blur-sm transition-colors duration-150 hover:border-[#b7c4ff] hover:text-[#b7c4ff] active:bg-[#181c20]"
         >
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>

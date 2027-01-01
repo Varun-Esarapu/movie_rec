@@ -24,6 +24,34 @@ _SIMILAR_CACHE = {}
 _DETAILS_CACHE = {}
 _SEARCH_CACHE = {}
 _TMDB_CACHE = {}
+_OMDB_CACHE = {}
+
+
+def fetch_imdb_rating(imdb_id):
+    """Fetches authentic IMDb rating from OMDb API when OMDB_API_KEY is configured."""
+    if not imdb_id:
+        return None
+    if imdb_id in _OMDB_CACHE:
+        return _OMDB_CACHE[imdb_id]
+    omdb_key = os.getenv("OMDB_API_KEY", "").strip()
+    if not omdb_key:
+        return None
+    try:
+        resp = requests.get(
+            f"https://www.omdbapi.com/?i={urllib.parse.quote_plus(imdb_id)}&apikey={omdb_key}",
+            timeout=3.5,
+        )
+        if resp.status_code == 200:
+            payload = resp.json()
+            raw = payload.get("imdbRating")
+            if raw and raw != "N/A":
+                val = float(raw)
+                _OMDB_CACHE[imdb_id] = val
+                return val
+    except Exception:
+        pass
+    _OMDB_CACHE[imdb_id] = None
+    return None
 
 def normalize_movie_title(raw_title):
     """Normalizes titles by stripping release years, flipping 'Title, The' -> 'The Title', and removing brackets."""
@@ -114,6 +142,9 @@ def fetch_movie_credits_and_details(tmdb_id):
     backdrop_path = details.get("backdrop_path")
     backdrop_url = f"https://image.tmdb.org/t/p/original{backdrop_path}" if backdrop_path else ""
 
+    imdb_id = details.get("imdb_id") or ""
+    imdb_rating = fetch_imdb_rating(imdb_id) if imdb_id else None
+
     result = {
         "title": details.get("title") or details.get("original_title") or "",
         "original_language": details.get("original_language", "en"),
@@ -128,8 +159,9 @@ def fetch_movie_credits_and_details(tmdb_id):
         "runtime": runtime_str,
         "vote_average": details.get("vote_average"),
         "vote_count": details.get("vote_count"),
+        "imdb_rating": imdb_rating,
         "release_date": details.get("release_date", ""),
-        "imdb_id": details.get("imdb_id") or ""
+        "imdb_id": imdb_id
     }
 
     _DETAILS_CACHE[tmdb_id] = result
@@ -162,12 +194,27 @@ def fetch_director_filmography(director_name="", director_id=None):
     birthday = person_details.get("birthday") or ""
 
     crew_credits = person_details.get("movie_credits", {}).get("crew", [])
+    cast_credits = person_details.get("movie_credits", {}).get("cast", [])
     seen_ids = set()
     raw_candidates = []
 
-    for item in crew_credits:
-        if item.get("job") != "Director":
-            continue
+    directed_items = [item for item in crew_credits if item.get("job") == "Director"]
+    dept = (person_details.get("known_for_department") or "").strip()
+    gender = person_details.get("gender")
+
+    # Use TMDB's known_for_department so actors who directed 3+ films (e.g. Al Pacino, Tom Hanks)
+    # still show their FULL acting filmography instead of only their directed titles.
+    if dept == "Directing" and directed_items:
+        source_items = directed_items
+        role_label = "Director's Filmography"
+    elif cast_credits:
+        source_items = cast_credits
+        role_label = "Actress's Filmography" if gender == 1 else "Actor's Filmography"
+    else:
+        source_items = directed_items
+        role_label = "Director's Filmography" if directed_items else "Filmography"
+
+    for item in source_items:
         tid = item.get("id")
         if not tid or tid in seen_ids:
             continue
@@ -217,6 +264,7 @@ def fetch_director_filmography(director_name="", director_id=None):
         "director": resolved_name,
         "director_name": resolved_name,
         "director_id": person_id,
+        "role_label": role_label,
         "profile_url": profile_url,
         "biography": biography,
         "birthplace": birthplace,

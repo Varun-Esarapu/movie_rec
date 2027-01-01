@@ -221,6 +221,30 @@ export const MOOD_COLLECTIONS: MoodCollection[] = [
     movieIds: [318, 1203, 527, 496243],
     genres: ["Drama", "Biography"],
   },
+  {
+    id: "tearjerker-poignant",
+    title: "Tearjerker & Poignant",
+    subtitle: "Deeply moving stories of loss, devotion, and quiet emotional grace.",
+    icon: "tearjerker",
+    movieIds: [318, 527, 356, 109487],
+    genres: ["Drama", "Romance"],
+  },
+  {
+    id: "slice-of-life",
+    title: "Slice of Life",
+    subtitle: "Unrushed, everyday moments filled with warmth, humor, and humanity.",
+    icon: "slice_of_life",
+    movieIds: [356, 318, 496243, 1213],
+    genres: ["Comedy", "Drama"],
+  },
+  {
+    id: "cult-classics",
+    title: "Cult Classics",
+    subtitle: "Enduring favorites that aged like fine wine and built devoted global followings.",
+    icon: "cult",
+    movieIds: [2959, 296, 2571, 1213],
+    genres: ["Crime", "Thriller"],
+  },
 ];
 
 export const ARCHITECTURE_CARDS = [
@@ -253,7 +277,7 @@ export const ARCHITECTURE_CARDS = [
     specs: [
       { label: "LIVE METADATA", value: "TMDB REST API for official backdrops, posters, cast & director credits" },
       { label: "FRONTEND STACK", value: "Next.js App Router, React, TypeScript & Tailwind CSS" },
-      { label: "DESIGN SYSTEM", value: "Cobalt Archive — Cabinet Grotesk, Larken & IBM Plex Mono" },
+      { label: "DESIGN SYSTEM", value: "Cobalt Archive (Cabinet Grotesk, Larken & IBM Plex Mono)" },
       { label: "THEMING ENGINE", value: "Persistent Light (default) and Dark modes with zero-flicker init" },
     ],
   },

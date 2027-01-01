@@ -5,11 +5,15 @@ import { useRouter } from "next/navigation";
 import {
   ChevronDown,
   ChevronUp,
+  CloudRain,
+  Coffee,
+  Filter,
+  Flame,
   Globe,
   Moon,
   Search,
   Server,
-  Sparkles,
+  Heart,
   Users,
   X,
   Zap,
@@ -26,8 +30,14 @@ import {
   MOOD_COLLECTIONS,
   TOP_15_CATALOG,
 } from "@/lib/catalog";
-import { getUserRecommendations, searchMovies } from "@/lib/api";
-import { cleanTitle, extractYear, parseGenres } from "@/lib/config";
+import {
+  discoverMovies,
+  getUserRecommendations,
+  searchMovies,
+  searchPeople,
+  type PersonSearchResult,
+} from "@/lib/api";
+import { cleanTitle, extractYear, parseGenres, tmdbImageUrl } from "@/lib/config";
 import type { MovieRecord, RecommendationItem } from "@/types/cinema";
 
 // Inline helper icon mapping to avoid unsupported lucide export names
@@ -42,7 +52,13 @@ function MoodIcon({ name }: { name: string }) {
     case "dark_mode":
       return <Moon className="h-5 w-5" aria-hidden="true" />;
     case "auto_awesome":
-      return <Sparkles className="h-5 w-5" aria-hidden="true" />;
+      return <Heart className="h-5 w-5" aria-hidden="true" />;
+    case "tearjerker":
+      return <CloudRain className="h-5 w-5" aria-hidden="true" />;
+    case "slice_of_life":
+      return <Coffee className="h-5 w-5" aria-hidden="true" />;
+    case "cult":
+      return <Flame className="h-5 w-5" aria-hidden="true" />;
     default:
       return <Drama className="h-5 w-5" aria-hidden="true" />;
   }
@@ -59,8 +75,10 @@ export function HomeDiscovery() {
   const { engineMode, recCount, setDrawerOpen } = useApp();
 
   // Search state
+  const [searchMode, setSearchMode] = useState<"movies" | "people">("movies");
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState<MovieRecord[]>([]);
+  const [personResults, setPersonResults] = useState<PersonSearchResult[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -69,7 +87,24 @@ export function HomeDiscovery() {
 
   // Filters
   const [selectedGenre, setSelectedGenre] = useState("All");
+  const [genreMovies, setGenreMovies] = useState<MovieRecord[]>([]);
+  const [genrePage, setGenrePage] = useState(1);
+  const [genreLoading, setGenreLoading] = useState(false);
+  const [genreLoadingMore, setGenreLoadingMore] = useState(false);
+  const [genreHasMore, setGenreHasMore] = useState(true);
+  const [genreSort, setGenreSort] = useState<
+    "rating-desc" | "rating-asc" | "year-desc" | "year-asc" | "popular"
+  >("rating-desc");
+
   const [selectedMoodId, setSelectedMoodId] = useState<string | null>(null);
+  const [moodResults, setMoodResults] = useState<MovieRecord[]>([]);
+  const [moodPage, setMoodPage] = useState(1);
+  const [moodLoading, setMoodLoading] = useState(false);
+  const [moodLoadingMore, setMoodLoadingMore] = useState(false);
+  const [moodHasMore, setMoodHasMore] = useState(true);
+  const [moodSort, setMoodSort] = useState<
+    "rating-desc" | "rating-asc" | "year-desc" | "year-asc" | "popular"
+  >("rating-desc");
 
   // Architecture accordions
   const [expandedArch, setExpandedArch] = useState<Record<number, boolean>>({
@@ -86,11 +121,21 @@ export function HomeDiscovery() {
   const [alsError, setAlsError] = useState<string | null>(null);
   const [alsSubmitted, setAlsSubmitted] = useState(false);
 
+  // Read ?genre=... from URL so genre badges on movie detail pages link directly here
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const urlGenre = params.get("genre");
+    if (urlGenre) {
+      setSelectedGenre(urlGenre);
+    }
+  }, []);
+
   // Debounced live Django search
   useEffect(() => {
     const trimmed = query.trim();
     if (trimmed.length < 2) {
       setSearchResults([]);
+      setPersonResults([]);
       setSearchError(null);
       setSearchLoading(false);
       setActiveSuggestion(-1);
@@ -101,23 +146,38 @@ export function HomeDiscovery() {
       setSearchLoading(true);
       setSearchError(null);
       try {
-        const res = await searchMovies(trimmed);
-        setSearchResults(res);
+        if (searchMode === "people") {
+          const res = await searchPeople(trimmed);
+          setPersonResults(res);
+          setSearchResults([]);
+        } else {
+          const res = await searchMovies(trimmed);
+          setSearchResults(res);
+          setPersonResults([]);
+        }
         setDropdownOpen(true);
       } catch (err) {
-        // Fallback to local Top 15 filtering only if backend is unreachable, with transparent error notice
-        const lower = trimmed.toLowerCase();
-        const local = TOP_15_CATALOG.filter(
-          (m) =>
-            m.title.toLowerCase().includes(lower) ||
-            (m.genres || "").toLowerCase().includes(lower)
-        );
-        setSearchResults(local);
-        setSearchError(
-          err instanceof Error
-            ? `Backend search unavailable (${err.message}). Showing local matches.`
-            : "Backend search unavailable."
-        );
+        if (searchMode === "people") {
+          setPersonResults([]);
+          setSearchError(
+            err instanceof Error
+              ? `People search unavailable (${err.message}).`
+              : "People search unavailable."
+          );
+        } else {
+          const lower = trimmed.toLowerCase();
+          const local = TOP_15_CATALOG.filter(
+            (m) =>
+              m.title.toLowerCase().includes(lower) ||
+              (m.genres || "").toLowerCase().includes(lower)
+          );
+          setSearchResults(local);
+          setSearchError(
+            err instanceof Error
+              ? `Backend search unavailable (${err.message}). Showing local matches.`
+              : "Backend search unavailable."
+          );
+        }
         setDropdownOpen(true);
       } finally {
         setSearchLoading(false);
@@ -125,7 +185,7 @@ export function HomeDiscovery() {
     }, 280);
 
     return () => window.clearTimeout(timer);
-  }, [query]);
+  }, [query, searchMode]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -138,25 +198,160 @@ export function HomeDiscovery() {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
-  const filteredMovies = useMemo(() => {
-    if (selectedGenre === "All") return TOP_15_CATALOG;
-    return TOP_15_CATALOG.filter((m) =>
-      parseGenres(m.genres).some((g) => g.toLowerCase() === selectedGenre.toLowerCase())
-    );
-  }, [selectedGenre]);
-
   const activeMood = useMemo(
     () => MOOD_COLLECTIONS.find((m) => m.id === selectedMoodId) ?? null,
     [selectedMoodId]
   );
 
-  const moodMovies = useMemo(() => {
-    if (!activeMood) return [];
-    const byId = new Map(TOP_15_CATALOG.map((m) => [m.movie_id, m]));
-    return activeMood.movieIds
-      .map((id) => byId.get(id))
-      .filter((m): m is MovieRecord => Boolean(m));
+  // Live Genre Discovery from Django/TMDB (not limited to Top 15)
+  useEffect(() => {
+    if (selectedGenre === "All") {
+      setGenreMovies([]);
+      setGenrePage(1);
+      setGenreHasMore(false);
+      setGenreLoading(false);
+      return;
+    }
+    let active = true;
+    setGenreLoading(true);
+    setGenrePage(1);
+    setGenreHasMore(true);
+    discoverMovies({ genres: [selectedGenre], limit: 20, page: 1, sort: "vote_average.desc" })
+      .then((res) => {
+        if (active) {
+          setGenreMovies(res);
+          setGenreHasMore(res.length >= 20);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          setGenreMovies(
+            TOP_15_CATALOG.filter((m) =>
+              parseGenres(m.genres).some((g) => g.toLowerCase() === selectedGenre.toLowerCase())
+            )
+          );
+          setGenreHasMore(false);
+        }
+      })
+      .finally(() => {
+        if (active) setGenreLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [selectedGenre]);
+
+  const handleLoadMoreGenre = async () => {
+    if (genreLoadingMore || selectedGenre === "All") return;
+    const nextPage = genrePage + 1;
+    setGenreLoadingMore(true);
+    try {
+      const more = await discoverMovies({
+        genres: [selectedGenre],
+        limit: 20,
+        page: nextPage,
+        sort: genreSort === "popular" ? "popularity.desc" : "vote_average.desc",
+      });
+      setGenreMovies((prev) => {
+        const seen = new Set(prev.map((m) => m.movie_id));
+        const uniqueNew = more.filter((m) => !seen.has(m.movie_id));
+        return [...prev, ...uniqueNew];
+      });
+      setGenrePage(nextPage);
+      setGenreHasMore(more.length >= 20);
+    } catch {
+      setGenreHasMore(false);
+    } finally {
+      setGenreLoadingMore(false);
+    }
+  };
+
+  // Live Mood Discovery from Django/TMDB (not limited to Top 15)
+  useEffect(() => {
+    if (!activeMood) {
+      setMoodResults([]);
+      setMoodPage(1);
+      setMoodHasMore(false);
+      setMoodLoading(false);
+      return;
+    }
+    let active = true;
+    setMoodLoading(true);
+    setMoodPage(1);
+    setMoodHasMore(true);
+    discoverMovies({ genres: activeMood.genres, limit: 15, page: 1, sort: "vote_average.desc" })
+      .then((res) => {
+        if (active) {
+          setMoodResults(res);
+          setMoodHasMore(res.length >= 15);
+        }
+      })
+      .catch(() => {
+        if (active) {
+          const byId = new Map(TOP_15_CATALOG.map((m) => [m.movie_id, m]));
+          setMoodResults(
+            activeMood.movieIds
+              .map((id) => byId.get(id))
+              .filter((m): m is MovieRecord => Boolean(m))
+          );
+          setMoodHasMore(false);
+        }
+      })
+      .finally(() => {
+        if (active) setMoodLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [activeMood]);
+
+  const handleLoadMoreMood = async () => {
+    if (moodLoadingMore || !activeMood) return;
+    const nextPage = moodPage + 1;
+    setMoodLoadingMore(true);
+    try {
+      const more = await discoverMovies({
+        genres: activeMood.genres,
+        limit: 15,
+        page: nextPage,
+        sort: moodSort === "popular" ? "popularity.desc" : "vote_average.desc",
+      });
+      setMoodResults((prev) => {
+        const seen = new Set(prev.map((m) => m.movie_id));
+        const uniqueNew = more.filter((m) => !seen.has(m.movie_id));
+        return [...prev, ...uniqueNew];
+      });
+      setMoodPage(nextPage);
+      setMoodHasMore(more.length >= 15);
+    } catch {
+      setMoodHasMore(false);
+    } finally {
+      setMoodLoadingMore(false);
+    }
+  };
+
+  const sortMovies = (
+    list: MovieRecord[],
+    mode: "rating-desc" | "rating-asc" | "year-desc" | "year-asc" | "popular"
+  ) =>
+    [...list].sort((a, b) => {
+      switch (mode) {
+        case "rating-asc":
+          return Number(a.vote_average || 0) - Number(b.vote_average || 0);
+        case "year-desc":
+          return Number(extractYear(b.title) || 0) - Number(extractYear(a.title) || 0);
+        case "year-asc":
+          return Number(extractYear(a.title) || 0) - Number(extractYear(b.title) || 0);
+        case "popular":
+          return Number(b.popularity || 0) - Number(a.popularity || 0);
+        default:
+          return Number(b.vote_average || 0) - Number(a.vote_average || 0);
+      }
+    });
+
+  const filteredMovies =
+    selectedGenre === "All" ? TOP_15_CATALOG : sortMovies(genreMovies, genreSort);
+  const moodMovies = sortMovies(moodResults, moodSort);
 
   const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (!dropdownOpen || searchResults.length === 0) return;
@@ -212,21 +407,59 @@ export function HomeDiscovery() {
 
       {/* 2. Search & Genre Filters */}
       <section id="search-section" className="space-y-5">
-        <div className="mx-auto max-w-2xl" ref={searchWrapRef}>
+        <div className="mx-auto max-w-2xl space-y-3" ref={searchWrapRef}>
+          {/* Movies / People Toggle */}
+          <div className="flex justify-center">
+            <div
+              role="group"
+              aria-label="Search mode"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--outline)] bg-[var(--surface)] p-1"
+            >
+              <button
+                type="button"
+                aria-pressed={searchMode === "movies"}
+                onClick={() => setSearchMode("movies")}
+                className={`rounded-full px-4 py-1 text-xs font-semibold transition-colors ${
+                  searchMode === "movies"
+                    ? "bg-[var(--primary-container)] text-white"
+                    : "text-[var(--text-muted)] hover:text-[var(--text)]"
+                }`}
+              >
+                Movies
+              </button>
+              <button
+                type="button"
+                aria-pressed={searchMode === "people"}
+                onClick={() => setSearchMode("people")}
+                className={`rounded-full px-4 py-1 text-xs font-semibold transition-colors ${
+                  searchMode === "people"
+                    ? "bg-[var(--primary-container)] text-white"
+                    : "text-[var(--text-muted)] hover:text-[var(--text)]"
+                }`}
+              >
+                Actors &amp; Directors
+              </button>
+            </div>
+          </div>
+
           <div className="relative">
             <Search
               className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--text-muted)]"
               aria-hidden="true"
             />
             <input
-              type="search"
+              type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onFocus={() => {
-                if (searchResults.length > 0) setDropdownOpen(true);
+                if (searchResults.length > 0 || personResults.length > 0) setDropdownOpen(true);
               }}
               onKeyDown={handleSearchKeyDown}
-              placeholder="Search movies by title, director, or year..."
+              placeholder={
+                searchMode === "people"
+                  ? "Search actors, actresses, or directors (e.g. Brad Pitt, Gal Gadot)..."
+                  : "Search movies by title or keyword..."
+              }
               aria-label="Search movies"
               aria-expanded={dropdownOpen}
               aria-autocomplete="list"
@@ -263,41 +496,97 @@ export function HomeDiscovery() {
                     {searchError}
                   </p>
                 )}
-                {!searchLoading && searchResults.length === 0 && (
+                {!searchLoading && searchMode === "movies" && searchResults.length === 0 && (
                   <p className="px-3 py-4 text-center text-sm text-[var(--text-muted)]">
                     No movies found for &ldquo;{query}&rdquo;.
                   </p>
                 )}
+                {!searchLoading && searchMode === "people" && personResults.length === 0 && (
+                  <p className="px-3 py-4 text-center text-sm text-[var(--text-muted)]">
+                    No people found for &ldquo;{query}&rdquo;.
+                  </p>
+                )}
                 {!searchLoading &&
-                  searchResults.map((movie, idx) => (
+                  searchMode === "people" &&
+                  personResults.map((person) => (
                     <button
-                      key={movie.movie_id}
+                      key={person.id}
                       type="button"
                       role="option"
-                      aria-selected={idx === activeSuggestion}
+                      aria-selected={false}
                       onClick={() => {
                         setDropdownOpen(false);
-                        router.push(`/movies/${movie.movie_id}`);
+                        router.push(`/directors/${person.id}`);
                       }}
-                      className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition-colors ${
-                        idx === activeSuggestion
-                          ? "bg-[var(--surface-low)] text-[var(--primary)]"
-                          : "hover:bg-[var(--surface-low)]"
-                      }`}
+                      className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-[var(--surface-low)]"
                     >
-                      <div className="min-w-0">
+                      <div className="h-14 w-10 shrink-0 overflow-hidden rounded-md bg-[var(--surface-low)]">
+                        {person.profile_url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={person.profile_url}
+                            alt=""
+                            className="h-full w-full object-cover object-top"
+                          />
+                        ) : null}
+                      </div>
+                      <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-semibold text-[var(--text)]">
-                          {cleanTitle(movie.title)}
+                          {person.name}
                         </div>
                         <div className="truncate text-xs text-[var(--text-muted)]">
-                          {parseGenres(movie.genres).slice(0, 3).join(" · ")}
+                          {person.known_for.join(" · ") || person.department}
                         </div>
                       </div>
-                      <span className="shrink-0 font-mono-tabular text-xs text-[var(--text-muted)]">
-                        {extractYear(movie.title)}
+                      <span className="shrink-0 rounded-full border border-[var(--outline)] px-2.5 py-0.5 font-mono-tabular text-[10px] font-medium text-[var(--secondary)]">
+                        {person.role}
                       </span>
                     </button>
                   ))}
+                {!searchLoading &&
+                  searchMode === "movies" &&
+                  searchResults.map((movie, idx) => {
+                    const thumb = tmdbImageUrl(movie.poster_url, "w342");
+                    return (
+                      <button
+                        key={movie.movie_id}
+                        type="button"
+                        role="option"
+                        aria-selected={idx === activeSuggestion}
+                        onClick={() => {
+                          setDropdownOpen(false);
+                          router.push(`/movies/${movie.movie_id}`);
+                        }}
+                        className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors ${
+                          idx === activeSuggestion
+                            ? "bg-[var(--surface-low)] text-[var(--primary)]"
+                            : "hover:bg-[var(--surface-low)]"
+                        }`}
+                      >
+                        <div className="h-14 w-10 shrink-0 overflow-hidden rounded-md bg-[var(--surface-low)]">
+                          {thumb ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={thumb}
+                              alt=""
+                              className="h-full w-full object-cover"
+                            />
+                          ) : null}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm font-semibold text-[var(--text)]">
+                            {cleanTitle(movie.title)}
+                          </div>
+                          <div className="truncate text-xs text-[var(--text-muted)]">
+                            {parseGenres(movie.genres).slice(0, 3).join(" · ")}
+                          </div>
+                        </div>
+                        <span className="shrink-0 font-mono-tabular text-xs text-[var(--text-muted)]">
+                          {extractYear(movie.title)}
+                        </span>
+                      </button>
+                    );
+                  })}
               </div>
             )}
           </div>
@@ -432,34 +721,90 @@ export function HomeDiscovery() {
             </h2>
           </div>
           {selectedGenre !== "All" && (
-            <button
-              type="button"
-              onClick={() => setSelectedGenre("All")}
-              className="text-xs font-semibold text-[var(--primary)] hover:underline"
-            >
-              Show all 15 titles
-            </button>
+            <div className="flex items-center gap-3">
+              <div className="inline-flex items-center gap-2 rounded-full border border-[var(--outline)] bg-[var(--surface)] px-3 py-1.5">
+                <Filter className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
+                <label htmlFor="genre-sort" className="sr-only">
+                  Sort genre movies
+                </label>
+                <select
+                  id="genre-sort"
+                  value={genreSort}
+                  onChange={(e) =>
+                    setGenreSort(
+                      e.target.value as
+                        | "rating-desc"
+                        | "rating-asc"
+                        | "year-desc"
+                        | "year-asc"
+                        | "popular"
+                    )
+                  }
+                  className="bg-transparent text-xs font-semibold text-[var(--text)] focus:outline-none"
+                >
+                  <option value="rating-desc">Highest Rated</option>
+                  <option value="rating-asc">Lowest Rated</option>
+                  <option value="year-desc">Newest First</option>
+                  <option value="year-asc">Oldest First</option>
+                  <option value="popular">Most Popular</option>
+                </select>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedGenre("All")}
+                aria-label="Clear genre filter"
+                title="Clear genre filter"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--outline)] bg-[var(--surface)] text-[var(--text-muted)] transition-colors hover:border-[var(--primary)] hover:text-[var(--text)]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
           )}
         </div>
 
-        {filteredMovies.length === 0 ? (
+        {genreLoading ? (
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+            {Array.from({ length: 10 }).map((_, i) => (
+              <div
+                key={i}
+                className="aspect-[2/3] animate-pulse rounded-xl bg-[var(--surface-low)]"
+              />
+            ))}
+          </div>
+        ) : filteredMovies.length === 0 ? (
           <p className="rounded-xl border border-[var(--outline)] bg-[var(--surface)] p-8 text-center text-sm text-[var(--text-muted)]">
             No titles in the Top 15 archive match the &ldquo;{selectedGenre}&rdquo; genre.
           </p>
         ) : (
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
-            {filteredMovies.map((movie, idx) => (
-              <MovieCard
-                key={movie.movie_id}
-                movieId={movie.movie_id}
-                title={movie.title}
-                posterUrl={movie.poster_url}
-                rating={movie.vote_average}
-                rank={idx + 1}
-                genres={movie.genres}
-              />
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+              {filteredMovies.map((movie, idx) => (
+                <MovieCard
+                  key={movie.movie_id}
+                  movieId={movie.movie_id}
+                  title={movie.title}
+                  posterUrl={movie.poster_url}
+                  rating={movie.vote_average}
+                  ratingLabel={selectedGenre === "All" ? "IMDb rating" : "TMDB rating"}
+                  rank={idx + 1}
+                  genres={movie.genres}
+                  source={selectedGenre === "All" ? "movielens" : "tmdb"}
+                />
+              ))}
+            </div>
+            {selectedGenre !== "All" && genreHasMore && (
+              <div className="flex justify-center pt-4">
+                <button
+                  type="button"
+                  onClick={() => void handleLoadMoreGenre()}
+                  disabled={genreLoadingMore}
+                  className="inline-flex items-center gap-2 rounded-full border border-[var(--outline)] bg-[var(--surface)] px-6 py-2.5 text-sm font-semibold text-[var(--text)] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-60"
+                >
+                  {genreLoadingMore ? "Loading more..." : `Load more ${selectedGenre} movies`}
+                </button>
+              </div>
+            )}
+          </>
         )}
         </section>
       </ScrollReveal>
@@ -512,32 +857,90 @@ export function HomeDiscovery() {
           })}
         </div>
 
-        {activeMood && moodMovies.length > 0 && (
+        {activeMood && (moodLoading || moodMovies.length > 0) && (
           <div className="space-y-4 rounded-2xl border border-[var(--outline)] bg-[var(--surface-low)] p-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <h3 className="editorial-heading text-xl text-[var(--text)]">
-                {activeMood.title} Selection
+                {activeMood.title} Selection {!moodLoading && `(${moodMovies.length})`}
               </h3>
-              <button
-                type="button"
-                onClick={() => setSelectedMoodId(null)}
-                className="text-xs font-semibold text-[var(--primary)] hover:underline"
-              >
-                Clear mood
-              </button>
+              <div className="flex items-center gap-2">
+                <div className="inline-flex items-center gap-2 rounded-full border border-[var(--outline)] bg-[var(--surface)] px-3 py-1.5">
+                  <Filter className="h-3.5 w-3.5 text-[var(--primary)]" aria-hidden="true" />
+                  <label htmlFor="mood-sort" className="sr-only">
+                    Sort mood movies
+                  </label>
+                  <select
+                    id="mood-sort"
+                    value={moodSort}
+                    onChange={(e) =>
+                      setMoodSort(
+                        e.target.value as
+                          | "rating-desc"
+                          | "rating-asc"
+                          | "year-desc"
+                          | "year-asc"
+                          | "popular"
+                      )
+                    }
+                    className="bg-transparent text-xs font-semibold text-[var(--text)] focus:outline-none"
+                  >
+                    <option value="rating-desc">Highest Rated</option>
+                    <option value="rating-asc">Lowest Rated</option>
+                    <option value="year-desc">Newest First</option>
+                    <option value="year-asc">Oldest First</option>
+                    <option value="popular">Most Popular</option>
+                  </select>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMoodId(null)}
+                  aria-label="Close mood selection"
+                  title="Close mood selection"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--outline)] bg-[var(--surface)] text-[var(--text-muted)] transition-colors hover:border-[var(--primary)] hover:text-[var(--text)]"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
             </div>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              {moodMovies.map((movie) => (
-                <MovieCard
-                  key={movie.movie_id}
-                  movieId={movie.movie_id}
-                  title={movie.title}
-                  posterUrl={movie.poster_url}
-                  rating={movie.vote_average}
-                  genres={movie.genres}
-                />
-              ))}
-            </div>
+            {moodLoading ? (
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+                {Array.from({ length: 10 }).map((_, i) => (
+                  <div
+                    key={i}
+                    className="aspect-[2/3] animate-pulse rounded-xl bg-[var(--surface)]"
+                  />
+                ))}
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+                  {moodMovies.map((movie) => (
+                    <MovieCard
+                      key={movie.movie_id}
+                      movieId={movie.movie_id}
+                      title={movie.title}
+                      posterUrl={movie.poster_url}
+                      rating={movie.vote_average}
+                      ratingLabel="TMDB rating"
+                      genres={movie.genres}
+                      source="tmdb"
+                    />
+                  ))}
+                </div>
+                {moodHasMore && (
+                  <div className="flex justify-center pt-4">
+                    <button
+                      type="button"
+                      onClick={() => void handleLoadMoreMood()}
+                      disabled={moodLoadingMore}
+                      className="inline-flex items-center gap-2 rounded-full border border-[var(--outline)] bg-[var(--surface)] px-6 py-2.5 text-sm font-semibold text-[var(--text)] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)] disabled:opacity-60"
+                    >
+                      {moodLoadingMore ? "Loading more..." : `Load more ${activeMood.title}`}
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         )}
         </section>

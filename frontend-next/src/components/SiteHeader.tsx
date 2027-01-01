@@ -1,9 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Globe, Moon, SlidersHorizontal, Sun } from "lucide-react";
+import { Globe, Moon, Search, SlidersHorizontal, Sun } from "lucide-react";
 
 function GitHubIcon({ className = "h-3.5 w-3.5" }: { className?: string }) {
   return (
@@ -26,6 +26,44 @@ const NAV_ITEMS = [
 export function SiteHeader() {
   const pathname = usePathname();
   const { theme, toggleTheme, toggleDrawer, drawerOpen, health } = useApp();
+  const [activeNav, setActiveNav] = useState("/");
+
+  useEffect(() => {
+    if (pathname !== "/") {
+      setActiveNav("");
+      return;
+    }
+
+    const sections = [
+      { id: "top-15-section", href: "/#top-15-section" },
+      { id: "mood-section", href: "/#mood-section" },
+      { id: "tech-stack-section", href: "/#tech-stack-section" },
+      { id: "contact-section", href: "/#contact-section" },
+    ];
+
+    const onScroll = () => {
+      if (window.scrollY < 260) {
+        setActiveNav("/");
+        return;
+      }
+      const triggerY = window.scrollY + 180;
+      let current = "/";
+      for (const sec of sections) {
+        const el = document.getElementById(sec.id);
+        if (el) {
+          const top = el.getBoundingClientRect().top + window.scrollY;
+          if (top <= triggerY) {
+            current = sec.href;
+          }
+        }
+      }
+      setActiveNav(current);
+    };
+
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [pathname]);
 
   const statusColor =
     health?.status === "online"
@@ -72,11 +110,12 @@ export function SiteHeader() {
           className="hidden items-center gap-1 rounded-full border border-[var(--outline)] bg-[var(--surface)] p-1 lg:flex"
         >
           {NAV_ITEMS.map((item) => {
-            const isActive = item.href === "/" && pathname === "/";
+            const isActive = activeNav === item.href;
             return (
               <Link
                 key={item.label}
                 href={item.href}
+                onClick={() => setActiveNav(item.href)}
                 className={`rounded-full px-4 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-colors ${
                   isActive
                     ? "bg-[var(--primary-container)] text-white"
@@ -89,8 +128,17 @@ export function SiteHeader() {
           })}
         </nav>
 
-        {/* Right: Theme Toggle + GitHub + Portfolio */}
+        {/* Right: Search Shortcut + Theme Toggle + GitHub + Portfolio */}
         <div className="flex items-center gap-2">
+          <Link
+            href="/#search-section"
+            aria-label="Search movies or people"
+            title="Search movies, actors & directors"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--outline)] bg-[var(--surface)] text-[var(--text)] transition-colors hover:border-[var(--primary)] hover:text-[var(--primary)]"
+          >
+            <Search className="h-4 w-4" aria-hidden="true" />
+          </Link>
+
           <button
             type="button"
             onClick={toggleTheme}

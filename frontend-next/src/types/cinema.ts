@@ -28,6 +28,7 @@ export interface MovieDetails {
   runtime: string;
   vote_average: number | null;
   vote_count: number | null;
+  imdb_rating?: number | null;
   release_date: string;
   imdb_id: string;
 }
@@ -72,6 +73,7 @@ export interface DirectorFilmographyResponse {
   director: string;
   director_name: string;
   director_id: number | null;
+  role_label?: string;
   profile_url: string;
   biography: string;
   birthplace: string;
@@ -110,7 +112,16 @@ export interface MoodCollection {
   id: string;
   title: string;
   subtitle: string;
-  icon: "psychology" | "bolt" | "public" | "dark_mode" | "auto_awesome" | "theater_comedy";
+  icon:
+    | "psychology"
+    | "bolt"
+    | "public"
+    | "dark_mode"
+    | "auto_awesome"
+    | "theater_comedy"
+    | "tearjerker"
+    | "slice_of_life"
+    | "cult";
   movieIds: number[];
   genres: string[];
 }
