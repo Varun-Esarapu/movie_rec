@@ -4,10 +4,12 @@ from api.views import (
     SubmitRatingView,
     MovieSearchView,
     MovieSimilarView,
-    DirectorFilmographyView
+    DirectorFilmographyView,
+    HealthCheckView
 )
 
 urlpatterns = [
+    path('health/', HealthCheckView.as_view(), name='health-check'),
     path('recommendations/<int:user_id>/', UserRecommendationsView.as_view(), name='user-recommendations'),
     path('ratings/', SubmitRatingView.as_view(), name='submit-rating'),
     path('movies/search/', MovieSearchView.as_view(), name='movie-search'),

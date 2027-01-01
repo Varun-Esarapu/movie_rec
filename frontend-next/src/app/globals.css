@@ -1,0 +1,174 @@
+@import "tailwindcss";
+
+/*
+  Cinematch AI — Cobalt Archive Design System
+  Typography: Cabinet Grotesk (Fontshare), Larken (requires licensed local WOFF2 in public/fonts/ — falls back to Georgia serif until provided), IBM Plex Mono (next/font/google).
+*/
+
+:root,
+html[data-theme="light"] {
+  --bg: #f7f9fe;
+  --surface: #ffffff;
+  --surface-low: #f1f4f9;
+  --surface-high: #e6e8ed;
+  --primary: #0037b0;
+  --on-primary: #ffffff;
+  --primary-container: #1d4ed8;
+  --on-primary-container: #cad3ff;
+  --secondary: #a73a00;
+  --on-secondary: #ffffff;
+  --secondary-container: #fd651e;
+  --text: #181c20;
+  --text-muted: #434655;
+  --outline: #c4c5d7;
+  --outline-strong: #747686;
+  --success: #15803d;
+  --error: #ba1a1a;
+  --shadow-card: 0 8px 24px -6px rgba(24, 28, 32, 0.08);
+  --shadow-hover: 0 14px 32px -8px rgba(0, 55, 176, 0.14);
+}
+
+html[data-theme="dark"] {
+  --bg: #101417;
+  --surface: #181c20;
+  --surface-low: #1c2024;
+  --surface-high: #272a2e;
+  --primary: #b7c4ff;
+  --on-primary: #002682;
+  --primary-container: #1d4ed8;
+  --on-primary-container: #cad3ff;
+  --secondary: #ffb599;
+  --on-secondary: #5a1c00;
+  --secondary-container: #f66018;
+  --text: #e0e2e7;
+  --text-muted: #c4c5d7;
+  --outline: #434655;
+  --outline-strong: #8e90a0;
+  --success: #4ade80;
+  --error: #ffb4ab;
+  --shadow-card: 0 10px 28px -8px rgba(0, 0, 0, 0.45);
+  --shadow-hover: 0 16px 36px -10px rgba(0, 0, 0, 0.6);
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-low: var(--surface-low);
+  --color-surface-high: var(--surface-high);
+  --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-primary-container: var(--primary-container);
+  --color-secondary: var(--secondary);
+  --color-secondary-container: var(--secondary-container);
+  --color-text: var(--text);
+  --color-text-muted: var(--text-muted);
+  --color-outline: var(--outline);
+  --color-outline-strong: var(--outline-strong);
+  --font-sans: "Cabinet Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-editorial: "Larken", Georgia, "Times New Roman", serif;
+  --font-mono: var(--font-ibm-plex-mono), "IBM Plex Mono", ui-monospace, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg);
+  color: var(--text);
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: "Cabinet Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 180ms ease-out, color 180ms ease-out;
+  overflow-x: hidden;
+}
+
+.font-editorial {
+  font-family: "Larken", Georgia, "Times New Roman", serif;
+}
+
+.font-cabinet {
+  font-family: "Cabinet Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.font-mono-tabular {
+  font-family: var(--font-ibm-plex-mono), "IBM Plex Mono", ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.hero-title {
+  font-family: "Cabinet Grotesk", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  line-height: 1.08;
+}
+
+.editorial-heading {
+  font-family: "Larken", Georgia, "Times New Roman", serif;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+
+.editorial-tagline {
+  font-family: "Larken", Georgia, "Times New Roman", serif;
+  font-style: italic;
+  font-weight: 400;
+  line-height: 1.4;
+}
+
+.surface-card {
+  background-color: var(--surface);
+  border: 1px solid var(--outline);
+  box-shadow: var(--shadow-card);
+  transition: transform 180ms cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 180ms cubic-bezier(0.2, 0, 0, 1),
+    border-color 180ms ease-out;
+}
+
+.surface-card:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--shadow-hover);
+  border-color: var(--primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .surface-card,
+  .surface-card:hover {
+    transition: none;
+    transform: none;
+  }
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Custom hairline scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--outline);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--outline-strong);
+}
+
+/* Visible keyboard focus rings */
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

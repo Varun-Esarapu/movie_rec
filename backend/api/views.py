@@ -164,3 +164,23 @@ class DirectorFilmographyView(APIView):
             return Response({"error": "Director name or id is required"}, status=status.HTTP_400_BAD_REQUEST)
         data = fetch_director_filmography(director_name=director_name, director_id=director_id)
         return Response(data, status=status.HTTP_200_OK)
+
+
+class HealthCheckView(APIView):
+    def get(self, request):
+        try:
+            movie_count = Movie.objects.count()
+            rec_count = Recommendation.objects.count()
+            return Response({
+                "status": "online",
+                "database": "connected",
+                "movies_indexed": movie_count,
+                "recommendations_indexed": rec_count,
+                "engine": "PySpark 3.5 MLlib ALS (precomputed)"
+            }, status=status.HTTP_200_OK)
+        except Exception as exc:
+            return Response({
+                "status": "degraded",
+                "database": "error",
+                "detail": str(exc)
+            }, status=status.HTTP_503_SERVICE_UNAVAILABLE)
