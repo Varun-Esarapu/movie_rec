@@ -9,6 +9,7 @@ import { tmdbImageUrl } from "@/lib/config";
 
 export function HeroCarousel() {
   const [activeIndex, setActiveIndex] = useState(0);
+  const [direction, setDirection] = useState<"next" | "prev">("next");
   const [isPaused, setIsPaused] = useState(false);
 
   const total = HERO_SPOTLIGHTS.length;
@@ -20,16 +21,31 @@ export function HeroCarousel() {
     if (mq.matches) return;
 
     const timer = window.setInterval(() => {
+      setDirection("next");
       setActiveIndex((prev) => (prev + 1) % total);
     }, 6500);
     return () => window.clearInterval(timer);
   }, [isPaused, total]);
 
-  const goPrev = () => setActiveIndex((prev) => (prev - 1 + total) % total);
-  const goNext = () => setActiveIndex((prev) => (prev + 1) % total);
+  const goPrev = () => {
+    setDirection("prev");
+    setActiveIndex((prev) => (prev - 1 + total) % total);
+  };
+
+  const goNext = () => {
+    setDirection("next");
+    setActiveIndex((prev) => (prev + 1) % total);
+  };
+
+  const goTo = (idx: number) => {
+    if (idx === activeIndex) return;
+    setDirection(idx > activeIndex ? "next" : "prev");
+    setActiveIndex(idx);
+  };
 
   const backdropSrc = tmdbImageUrl(slide.backdropPath, "original");
   const directorHref = `/directors/${encodeURIComponent(slide.director)}`;
+  const enterClass = direction === "next" ? "hero-enter-next" : "hero-enter-prev";
 
   return (
     <section
@@ -41,16 +57,16 @@ export function HeroCarousel() {
       className="relative w-full overflow-hidden rounded-2xl border border-[var(--outline)] bg-[#101417] shadow-[var(--shadow-card)]"
     >
       <div className="relative min-h-[460px] w-full sm:min-h-[520px]">
-        {/* Official TMDB Backdrop */}
+        {/* Official TMDB Backdrop with fade + subtle zoom */}
         {backdropSrc && (
           <Image
-            key={slide.movie_id}
+            key={`bg-${slide.movie_id}`}
             src={backdropSrc}
             alt={`${slide.title} backdrop`}
             fill
             priority={activeIndex === 0}
             sizes="(max-width: 1360px) 100vw, 1360px"
-            className="object-cover object-[center_22%] transition-opacity duration-500"
+            className="hero-backdrop-enter object-cover object-[center_22%]"
           />
         )}
 
@@ -64,8 +80,11 @@ export function HeroCarousel() {
           className="absolute inset-0 bg-gradient-to-t from-[#101417] via-transparent to-[#101417]/20"
         />
 
-        {/* Slide Content */}
-        <div className="relative z-10 flex min-h-[460px] max-w-[780px] flex-col justify-center px-6 py-12 sm:min-h-[520px] sm:px-12">
+        {/* Slide Content with directional enter animation */}
+        <div
+          key={`content-${slide.movie_id}`}
+          className={`${enterClass} relative z-10 flex min-h-[460px] max-w-[780px] flex-col justify-center px-6 py-12 sm:min-h-[520px] sm:px-12`}
+        >
           <div className="mb-4">
             <span className="inline-flex items-center rounded-full border border-[#ffb599]/40 bg-[#a73a00]/25 px-3 py-1 font-mono-tabular text-[11px] font-medium uppercase tracking-[0.08em] text-[#ffb599]">
               {slide.badge}
@@ -126,7 +145,7 @@ export function HeroCarousel() {
             type="button"
             onClick={goPrev}
             aria-label="Previous spotlight film"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#c4c5d7]/35 bg-[#101417]/75 text-[#f7f9fe] backdrop-blur-sm transition-colors hover:border-[#b7c4ff] hover:text-[#b7c4ff]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#c4c5d7]/35 bg-[#101417]/75 text-[#f7f9fe] backdrop-blur-sm transition-all duration-150 hover:scale-105 hover:border-[#b7c4ff] hover:text-[#b7c4ff] active:scale-95"
           >
             <ChevronLeft className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -134,7 +153,7 @@ export function HeroCarousel() {
             type="button"
             onClick={goNext}
             aria-label="Next spotlight film"
-            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#c4c5d7]/35 bg-[#101417]/75 text-[#f7f9fe] backdrop-blur-sm transition-colors hover:border-[#b7c4ff] hover:text-[#b7c4ff]"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#c4c5d7]/35 bg-[#101417]/75 text-[#f7f9fe] backdrop-blur-sm transition-all duration-150 hover:scale-105 hover:border-[#b7c4ff] hover:text-[#b7c4ff] active:scale-95"
           >
             <ChevronRight className="h-4 w-4" aria-hidden="true" />
           </button>
@@ -155,8 +174,8 @@ export function HeroCarousel() {
                 role="tab"
                 aria-selected={active}
                 aria-label={`Show ${item.title}`}
-                onClick={() => setActiveIndex(idx)}
-                className={`h-1.5 rounded-full transition-all ${
+                onClick={() => goTo(idx)}
+                className={`h-1.5 rounded-full transition-all duration-300 ${
                   active
                     ? "w-7 bg-[#b7c4ff]"
                     : "w-2 bg-[#c4c5d7]/40 hover:bg-[#c4c5d7]/75"
