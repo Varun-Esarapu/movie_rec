@@ -78,7 +78,7 @@ export function HeroCarousel() {
               />
 
               {/* Slide Content */}
-              <div className="relative z-10 flex min-h-[460px] max-w-[780px] flex-col justify-center px-6 py-12 sm:min-h-[520px] sm:px-12">
+              <div className="relative z-10 flex min-h-[460px] max-w-[780px] flex-col justify-center px-5 pb-20 pt-10 sm:min-h-[520px] sm:px-12 sm:py-12">
                 <div className="mb-4">
                   <span className="inline-flex items-center rounded-full border border-[#ffb599]/40 bg-[#a73a00]/25 px-3 py-1 font-mono-tabular text-[11px] font-medium uppercase tracking-[0.08em] text-[#ffb599]">
                     {slide.badge}
@@ -163,10 +163,10 @@ export function HeroCarousel() {
         </button>
       </div>
 
-      {/* Slide Indicators */}
+      {/* Slide Indicators (large tap targets with compact inner pills) */}
       <div
-        className="absolute bottom-6 left-6 z-20 flex items-center gap-1.5 sm:left-12"
-        role="tablist"
+        className="absolute bottom-4 left-5 z-20 flex items-center gap-0.5 sm:left-12"
+        role="group"
         aria-label="Spotlight slides"
       >
         {HERO_SPOTLIGHTS.map((item, idx) => {
@@ -175,16 +175,19 @@ export function HeroCarousel() {
             <button
               key={item.movie_id}
               type="button"
-              role="tab"
-              aria-selected={active}
+              aria-pressed={active}
               aria-label={`Show ${item.title}`}
               onClick={() => goTo(idx)}
-              className={`h-1.5 rounded-full transition-all duration-300 ${
-                active
-                  ? "w-7 bg-[#b7c4ff]"
-                  : "w-2 bg-[#c4c5d7]/40 hover:bg-[#c4c5d7]/75"
-              }`}
-            />
+              className="group inline-flex h-7 items-center justify-center px-1 focus-visible:outline-2"
+            >
+              <span
+                className={`block h-1.5 rounded-full transition-all duration-300 ${
+                  active
+                    ? "w-7 bg-[#b7c4ff]"
+                    : "w-2 bg-[#c4c5d7]/40 group-hover:bg-[#c4c5d7]/75"
+                }`}
+              />
+            </button>
           );
         })}
       </div>
